@@ -1,10 +1,106 @@
 use serde_json::{Value, json};
+use sqlx::postgres::PgPoolOptions;
 use std::{
     error::Error,
     io::{BufRead, BufReader, Write},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
 };
+use tokio::runtime::{Builder, Runtime};
+use url::Url;
 use uuid::Uuid;
+
+struct TestRecord {
+    id: String,
+    title: String,
+    agent_id: &'static str,
+}
+
+struct TestRecords {
+    runtime: Runtime,
+    database_url: String,
+    records: Vec<TestRecord>,
+}
+
+impl TestRecords {
+    fn connect(database_url: &str) -> Result<Self, Box<dyn Error>> {
+        let expected_database = Url::parse(database_url)?
+            .path()
+            .trim_start_matches('/')
+            .to_owned();
+        let runtime = Builder::new_current_thread().enable_all().build()?;
+        let pool = runtime.block_on(
+            PgPoolOptions::new()
+                .max_connections(1)
+                .connect(database_url),
+        )?;
+        let actual_database: String = runtime.block_on(
+            sqlx::query_scalar("SELECT current_database()")
+                .persistent(false)
+                .fetch_one(&pool),
+        )?;
+        if actual_database != expected_database {
+            return Err("test database identity does not match the connection URL".into());
+        }
+        runtime.block_on(pool.close());
+        Ok(Self {
+            runtime,
+            database_url: database_url.to_owned(),
+            records: Vec::new(),
+        })
+    }
+
+    fn track(
+        &mut self,
+        response: &Value,
+        title: &str,
+        agent_id: &'static str,
+    ) -> Result<String, Box<dyn Error>> {
+        let id = response["result"]["structuredContent"]["id"]
+            .as_str()
+            .ok_or("missing document id")?;
+        Uuid::parse_str(id)?;
+        self.records.push(TestRecord {
+            id: id.to_owned(),
+            title: title.to_owned(),
+            agent_id,
+        });
+        Ok(id.to_owned())
+    }
+
+    fn cleanup(&mut self) -> Result<(), Box<dyn Error>> {
+        let pool = self.runtime.block_on(
+            PgPoolOptions::new()
+                .max_connections(1)
+                .connect(&self.database_url),
+        )?;
+        while let Some(record) = self.records.last() {
+            let affected = self.runtime.block_on(
+                sqlx::query(
+                    "DELETE FROM knowledge_documents WHERE id = $1::uuid AND title = $2 AND agent_id = $3",
+                )
+                .bind(&record.id)
+                .bind(&record.title)
+                .bind(record.agent_id)
+                .persistent(false)
+                .execute(&pool),
+            )?.rows_affected();
+            if affected != 1 {
+                return Err("test cleanup could not confirm ownership of a document".into());
+            }
+            self.records.pop();
+        }
+        self.runtime.block_on(pool.close());
+        Ok(())
+    }
+}
+
+impl Drop for TestRecords {
+    fn drop(&mut self) {
+        if !self.records.is_empty() && self.cleanup().is_err() {
+            eprintln!("knowx test cleanup failed for test-owned document IDs");
+        }
+    }
+}
 
 struct McpClient {
     child: Child,
@@ -79,10 +175,15 @@ impl Drop for McpClient {
 }
 
 #[test]
-#[ignore = "requires KNOWX_TEST_DATABASE_URL for an isolated disposable PostgreSQL database"]
+#[ignore = "requires a disposable PostgreSQL URL and KNOWX_TEST_DISPOSABLE=yes"]
 fn postgres_mcp_round_trip_and_restart() -> Result<(), Box<dyn Error>> {
+    if std::env::var("KNOWX_TEST_DISPOSABLE").as_deref() != Ok("yes") {
+        return Err("set KNOWX_TEST_DISPOSABLE=yes only for a disposable test database".into());
+    }
     let url = std::env::var("KNOWX_TEST_DATABASE_URL")?;
     let runtime_url = std::env::var("KNOWX_TEST_RUNTIME_URL").unwrap_or_else(|_| url.clone());
+    let mut records = TestRecords::connect(&runtime_url)?;
+    TestRecords::connect(&url)?;
     for _ in 0..2 {
         let status = Command::new(env!("CARGO_BIN_EXE_knowx"))
             .arg("migrate")
@@ -119,12 +220,9 @@ fn postgres_mcp_round_trip_and_restart() -> Result<(), Box<dyn Error>> {
         "create_document",
         json!({"title":title,"content":"# Stored markdown\n\nTest body."}),
     )?;
+    let id = records.track(&created, &title, "codex")?;
     assert_eq!(created["result"]["isError"], false);
     let document = &created["result"]["structuredContent"];
-    let id = document["id"]
-        .as_str()
-        .ok_or("missing document id")?
-        .to_owned();
     assert!(Uuid::parse_str(&id).is_ok());
     assert_eq!(document["agent_id"], "codex");
     assert_eq!(document["title"], title);
@@ -154,6 +252,23 @@ fn postgres_mcp_round_trip_and_restart() -> Result<(), Box<dyn Error>> {
         page["result"]["structuredContent"]["documents"][0]["id"],
         id
     );
+    assert_eq!(
+        page["result"]["structuredContent"]["documents"][0]["title"],
+        title
+    );
+    assert_eq!(
+        page["result"]["structuredContent"]["documents"][0]["agent_id"],
+        "codex"
+    );
+    assert_eq!(
+        page["result"]["structuredContent"]["documents"][0]["created_at"],
+        document["created_at"]
+    );
+    assert!(
+        page["result"]["structuredContent"]["documents"][0]
+            .get("content")
+            .is_none()
+    );
     assert_eq!(page["result"]["structuredContent"]["limit"], 1);
 
     let invalid_page = first.call("list_documents", json!({"limit":101}))?;
@@ -168,10 +283,12 @@ fn postgres_mcp_round_trip_and_restart() -> Result<(), Box<dyn Error>> {
         persisted["result"]["structuredContent"]["agent_id"],
         "codex"
     );
+    let other_title = format!("Second client {}", Uuid::new_v4());
     let other = second.call(
         "create_document",
-        json!({"title":"Second client","content":"# Another"}),
+        json!({"title":other_title,"content":"# Another"}),
     )?;
+    records.track(&other, &other_title, "hermes")?;
     assert_eq!(other["result"]["structuredContent"]["agent_id"], "hermes");
     let first_page = second.call("list_documents", json!({"limit":1,"offset":0}))?;
     assert_eq!(first_page["result"]["structuredContent"]["has_more"], true);
@@ -186,5 +303,7 @@ fn postgres_mcp_round_trip_and_restart() -> Result<(), Box<dyn Error>> {
     let mut restarted = McpClient::start(&runtime_url, "claude-code")?;
     let persisted = restarted.call("get_document", json!({"id":id}))?;
     assert_eq!(persisted["result"]["structuredContent"]["title"], title);
+    drop(restarted);
+    records.cleanup()?;
     Ok(())
 }

@@ -21,7 +21,7 @@ The project prioritizes simplicity, reliability, security, portability, and main
 
 1. Every tracked file must serve a clear purpose.
 2. Do not create directories without an established architectural or documentation need.
-3. Reuse existing modules and directories before introducing new ones.
+3. Inspect and reuse existing modules and directories before introducing new ones.
 4. Do not create duplicate implementations, documentation, configurations, or utility modules.
 5. Never commit generated build artifacts, caches, temporary files, local databases, logs, coverage reports, or editor state.
 6. Never commit credentials, tokens, private keys, or environment-specific configuration.
@@ -29,6 +29,7 @@ The project prioritizes simplicity, reliability, security, portability, and main
 8. Remove obsolete files when replacing implementations, unless backward compatibility requires retaining them.
 9. Do not introduce placeholder directories or speculative scaffolding.
 10. Keep the repository reproducible from a fresh clone.
+11. Treat Rust code, maintained tests, versioned migrations, documentation, configuration templates, and CI workflows as source. Keep generated test results and runtime state untracked.
 
 ## 3. Architecture
 
@@ -109,6 +110,7 @@ Never force-push protected branches or rewrite published release history.
 7. Do not publish releases automatically from ordinary development commits.
 8. Release publication requires explicit maintainer authorization.
 9. Never modify or replace published release artifacts silently.
+10. Future binary releases must include checksums and reproducible validation results tied to their immutable source revision.
 
 ## 8. Testing and Quality
 
@@ -119,6 +121,7 @@ Never force-push protected branches or rewrite published release history.
 5. Keep test source files tracked and generated test artifacts untracked.
 6. Run relevant tests before considering implementation complete.
 7. Do not claim tests passed unless they were executed successfully.
+8. Integration tests require an explicitly approved disposable database and synthetic data. Cleanup may affect only resources created by that test run.
 
 ## 9. Documentation
 
@@ -155,3 +158,9 @@ Do not introduce unrelated refactors or features while completing a scoped task.
 2. For a colon used as prose punctuation, put a space before and after it. Example : `Note : detail`.
 3. Apply this style to new or modified text. Preserve syntax required by Rust, SQL, JSON, URLs, Markdown links, and unmodified license text.
 4. Conventional Commit subjects keep the required `type(scope): description` separator. Apply the prose style to the descriptive text after that separator.
+
+## 12. Database Migration Discipline
+
+1. Keep migrations version-controlled and run them explicitly. Never silently edit an already-applied migration.
+2. Prefer additive changes that preserve user data and follow the documented upgrade path.
+3. Test migrations against disposable databases. Never run destructive schema tests against production data.

@@ -1,4 +1,4 @@
-use crate::knowledge::{Document, DocumentPage, KnowledgeError};
+use crate::knowledge::{Document, DocumentPage, DocumentSummary, KnowledgeError};
 use sqlx::{
     PgPool,
     postgres::{PgConnectOptions, PgPoolOptions},
@@ -44,7 +44,7 @@ pub async fn create(
     .persistent(false)
     .fetch_one(pool)
     .await
-    .map_err(|_| KnowledgeError::Storage)
+    .map_err(|error| storage_error("create", error))
 }
 
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Document, KnowledgeError> {
@@ -57,13 +57,13 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<Document, KnowledgeError> {
     .persistent(false)
     .fetch_optional(pool)
     .await
-    .map_err(|_| KnowledgeError::Storage)?
+    .map_err(|error| storage_error("get", error))?
     .ok_or(KnowledgeError::NotFound)
 }
 
 pub async fn list(pool: &PgPool, limit: i64, offset: i64) -> Result<DocumentPage, KnowledgeError> {
-    let mut documents = sqlx::query_as::<_, Document>(
-        r#"SELECT id::text AS id, title, content, agent_id,
+    let mut documents = sqlx::query_as::<_, DocumentSummary>(
+        r#"SELECT id::text AS id, title, agent_id,
              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
            FROM knowledge_documents ORDER BY created_at DESC, id DESC
            LIMIT $1 OFFSET $2"#,
@@ -73,7 +73,7 @@ pub async fn list(pool: &PgPool, limit: i64, offset: i64) -> Result<DocumentPage
     .persistent(false)
     .fetch_all(pool)
     .await
-    .map_err(|_| KnowledgeError::Storage)?;
+    .map_err(|error| storage_error("list", error))?;
     let has_more = documents.len() > limit as usize;
     if has_more {
         documents.pop();
@@ -84,4 +84,16 @@ pub async fn list(pool: &PgPool, limit: i64, offset: i64) -> Result<DocumentPage
         offset,
         has_more,
     })
+}
+
+fn storage_error(operation: &str, error: sqlx::Error) -> KnowledgeError {
+    if let Some(code) = error
+        .as_database_error()
+        .and_then(|database| database.code())
+    {
+        eprintln!("knowx : database {operation} failed with SQLSTATE {code}");
+    } else {
+        eprintln!("knowx : database {operation} failed");
+    }
+    KnowledgeError::Storage
 }

@@ -19,7 +19,8 @@ Database integration tests are ignored by default. Run them only against a dispo
 export KNOWX_TEST_DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/TEST_DB?sslmode=require'
 # Optional : use a separate transaction pooler URL for server processes.
 export KNOWX_TEST_RUNTIME_URL='postgresql://USER:PASSWORD@HOST:6543/TEST_DB?sslmode=require'
+export KNOWX_TEST_DISPOSABLE=yes
 cargo test --test mcp_integration -- --ignored
 ```
 
-The test runs the versioned migrations, creates synthetic documents, launches independent MCP processes, and reads the records after a process restart. It does not delete existing data. Do not point this variable at a production database.
+Set `KNOWX_TEST_DISPOSABLE=yes` only after confirming both URLs target the same disposable database. The migration role needs DDL privileges, and the runtime test role needs `SELECT`, `INSERT`, and `DELETE` on the test table. The test checks the connected database name, runs the versioned migrations, creates synthetic documents, and verifies independent MCP processes and restart persistence. It deletes only IDs returned by its own create calls, with title and agent checks. Cleanup also runs after assertion failures when the test process unwinds. A process crash, lost create response, or database outage during cleanup can still leave synthetic records, so use a disposable database. Never point either URL at production.

@@ -47,7 +47,9 @@ impl KnowxServer {
             .map_err(|error| Json(error.response()))
     }
 
-    #[tool(description = "List knowledge documents, newest first, with bounded pagination")]
+    #[tool(
+        description = "List knowledge document summaries, newest first, with bounded pagination"
+    )]
     async fn list_documents(
         &self,
         Parameters(input): Parameters<ListDocuments>,

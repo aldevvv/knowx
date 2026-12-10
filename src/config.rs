@@ -107,4 +107,40 @@ mod tests {
         assert!(database_options("https://user:secret@localhost/db?sslmode=require").is_err());
         assert!(database_options("postgresql://user:secret@localhost/?sslmode=require").is_err());
     }
+
+    #[test]
+    fn rejects_tls_downgrades_and_connection_overrides() {
+        assert!(
+            database_options("postgresql://user:secret@example.com/db?sslmode=verify-ca").is_ok()
+        );
+        assert!(
+            database_options("postgresql://user:secret@example.com/db?sslmode=verify-full").is_ok()
+        );
+        assert!(
+            database_options("postgresql://user:secret@example.com/db?sslmode=prefer").is_err()
+        );
+        assert!(
+            database_options(
+                "postgresql://user:secret@example.com/db?sslmode=require&ssl-mode=disable"
+            )
+            .is_err()
+        );
+        assert!(
+            database_options(
+                "postgresql://user:secret@example.com/db?sslmode=require&hostaddr=127.0.0.1"
+            )
+            .is_err()
+        );
+        assert!(database_options("postgresql://user:secret@[::1]/db?sslmode=disable").is_ok());
+        assert!(
+            database_options("postgresql://user:secret@localhost.example.com/db?sslmode=disable")
+                .is_err()
+        );
+
+        let error = database_options(
+            "postgresql://user:sensitive@example.com/db?sslmode=require&port=6543",
+        )
+        .err();
+        assert!(error.is_some_and(|message| !message.contains("sensitive")));
+    }
 }

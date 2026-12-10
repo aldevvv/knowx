@@ -12,6 +12,14 @@ pub struct Document {
     pub created_at: String,
 }
 
+#[derive(Debug, Serialize, JsonSchema, FromRow)]
+pub struct DocumentSummary {
+    pub id: String,
+    pub title: String,
+    pub agent_id: String,
+    pub created_at: String,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateDocument {
@@ -34,7 +42,7 @@ pub struct ListDocuments {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct DocumentPage {
-    pub documents: Vec<Document>,
+    pub documents: Vec<DocumentSummary>,
     pub limit: i64,
     pub offset: i64,
     pub has_more: bool,

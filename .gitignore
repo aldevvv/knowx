@@ -1,6 +1,7 @@
 /target/
 
 # Local configuration and credentials
+/.commandcode/settings.local.json
 .env
 .env.*
 !.env.example

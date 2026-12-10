@@ -4,8 +4,12 @@
 AI agents -> Rust MCP server -> PostgreSQL
 ```
 
-The Rust application is intended to expose MCP operations to agents. MCP transport will parse requests and format responses; knowledge operations will validate requests and enforce revision rules; persistence will use parameterized SQL and transactions where changes must be atomic.
+The Rust binary exposes three MCP tools over stdio. `mcp.rs` handles tool schemas and responses, `knowledge.rs` validates requests, and `db.rs` owns parameterized PostgreSQL queries. One insert is atomic by itself. The server runs against a bounded connection pool and performs no schema changes at startup.
 
-PostgreSQL is the proposed primary store for the MVP. Knowledge content should remain portable through an export format that does not depend on PostgreSQL internals. Configured agent labels will provide attribution, not verified identity.
+The first migration creates one documents table with UUID identifiers, Markdown text, an agent label, and a PostgreSQL-generated `timestamptz`. Responses format that instant in UTC. Versioned migrations run through `knowx migrate` on a session connection. A runtime role can be limited to schema usage and table `SELECT` and `INSERT`. Migration roles need DDL rights. Supabase is the current integration target, but the queries use ordinary PostgreSQL features.
 
-This design is provisional. The MVP implementation and cross-agent tests will validate the boundaries and operational requirements. None of these components is implemented yet.
+Configured agent labels are not verified identity. The stdio transport assumes a trusted local MCP client and does not provide authorization. TLS `require` encrypts transport but does not verify the server hostname. Deployments needing that assurance should use `sslmode=verify-full` with trusted certificates. Connection URLs are never included in tool results or application logs.
+
+The boundaries are provisional. Revision history, concurrency control, search, soft deletion, and portable export remain to be designed and validated during MVP development. The current table can gain those capabilities through additive migrations.
+
+Listing uses bounded offset pagination. Concurrent inserts can change which records appear on later pages. A stable cursor may be added if a verified use case requires one.

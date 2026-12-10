@@ -148,3 +148,10 @@ After making changes:
 5. Summarize the actual changes and any remaining limitations.
 
 Do not introduce unrelated refactors or features while completing a scoped task.
+
+## 11. Writing Style
+
+1. Avoid semicolons and em dashes in human-readable text, including documentation, comments, changelogs, and commit descriptions. Prefer short sentences.
+2. For a colon used as prose punctuation, put a space before and after it. Example : `Note : detail`.
+3. Apply this style to new or modified text. Preserve syntax required by Rust, SQL, JSON, URLs, Markdown links, and unmodified license text.
+4. Conventional Commit subjects keep the required `type(scope): description` separator. Apply the prose style to the descriptive text after that separator.

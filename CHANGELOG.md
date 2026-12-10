@@ -7,3 +7,5 @@ All notable user-visible changes will be recorded here. This project follows [Ke
 ### Added
 
 - Initial Rust project foundation, development guidance, and CI checks.
+- MIT license.
+- PostgreSQL-backed MCP tools to create, retrieve, and list Markdown knowledge documents.

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Knowx has no published release or implemented server yet. There is no supported security-fix branch at this stage.
+Knowx has an unreleased development server, but no published release or supported security-fix branch yet.
 
 ## Reporting a vulnerability
 

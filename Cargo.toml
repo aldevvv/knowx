@@ -2,5 +2,18 @@
 name = "knowx"
 version = "0.1.0"
 edition = "2024"
+description = "Persistent knowledge for AI agents over MCP and PostgreSQL"
+license = "MIT"
+repository = "https://github.com/aldevvv/knowx"
 
 [dependencies]
+rmcp = { version = "3.13.0", default-features = false, features = ["macros", "server", "transport-io"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring-native-roots", "migrate", "macros"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "io-std"] }
+serde = { version = "1.0", features = ["derive"] }
+schemars = "1.2.3"
+uuid = { version = "1.29.3", features = ["v4"] }
+url = "2.5"
+
+[dev-dependencies]
+serde_json = "1.0"

@@ -97,7 +97,11 @@ Commit messages must describe actual changes.
 
 Do not add unauthorized attribution, promotional trailers, or unrelated metadata.
 
+For this repository, create Issues and PRs through the authenticated maintainer GitHub CLI, not an app connector that adds assistant provenance. Verify the published Issue or PR has no assistant app attribution. Inspect each commit object for unwanted trailers before pushing, then verify the pushed commit. Use the configured owner identity for commits.
+
 Never force-push protected branches or rewrite published release history.
+
+Substantive development work needs a GitHub Issue, a dedicated branch using `feat/`, `fix/`, `refactor/`, `docs/`, `chore/`, or `test/`, and a linked pull request. Use Draft PRs while work is incomplete. Trivial typo fixes and emergency administrative changes may omit an issue. Merge only after CI succeeds and the maintainer explicitly approves. Prefer squash merges.
 
 ## 7. Release Management
 
@@ -111,6 +115,7 @@ Never force-push protected branches or rewrite published release history.
 8. Release publication requires explicit maintainer authorization.
 9. Never modify or replace published release artifacts silently.
 10. Future binary releases must include checksums and reproducible validation results tied to their immutable source revision.
+11. Do not publish a release tag, GitHub Release, official installer, or public binary before the maintainer explicitly approves v0.1.0 readiness. Development progress alone does not change the package version.
 
 ## 8. Testing and Quality
 
@@ -122,6 +127,7 @@ Never force-push protected branches or rewrite published release history.
 6. Run relevant tests before considering implementation complete.
 7. Do not claim tests passed unless they were executed successfully.
 8. Integration tests require an explicitly approved disposable database and synthetic data. Cleanup may affect only resources created by that test run.
+9. Distinguish measured or executed results from assumptions, documented claims, and untested behavior.
 
 ## 9. Documentation
 
@@ -164,3 +170,11 @@ Do not introduce unrelated refactors or features while completing a scoped task.
 1. Keep migrations version-controlled and run them explicitly. Never silently edit an already-applied migration.
 2. Prefer additive changes that preserve user data and follow the documented upgrade path.
 3. Test migrations against disposable databases. Never run destructive schema tests against production data.
+4. Destructive operations against production data require specific authorization and an appropriate recovery plan.
+
+## 13. Engineering Integrity
+
+1. Challenge instructions, including maintainer instructions, that materially risk security, data integrity, compatibility, reliability, maintainability, repository integrity, or release discipline.
+2. Proceed when a scoped change is safe and consistent with project principles. Warn when it introduces a meaningful trade-off, compatibility impact, or technical debt, and propose the simplest safer option. Block actions that expose credentials, cause uncontrolled data loss, bypass security controls, fabricate validation, or cross explicit authorization boundaries. Explain the blocker instead of silently proceeding.
+3. Engineering conventions can change through explicit maintainer decisions. Document the rationale and compatibility assessment for material exceptions. Approval never justifies fabricated results, exposed secrets, or bypassed mandatory security controls. Ordinary style choices remain adjustable.
+4. Keep changes focused and reviewable. Do not add unrequested features, speculative abstractions, unnecessary dependencies or infrastructure, duplicate modules, or unrelated refactors.
